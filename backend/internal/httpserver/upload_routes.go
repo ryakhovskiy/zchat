@@ -3,6 +3,7 @@ package httpserver
 import (
 	"database/sql"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"os"
@@ -95,7 +96,11 @@ func UploadRoutes(cfg *config.Config, db *sql.DB, tokenSvc *security.TokenServic
 			http.Error(w, "missing file", http.StatusBadRequest)
 			return
 		}
-		defer file.Close()
+		defer func() {
+			if err := file.Close(); err != nil {
+				log.Printf("failed to close multipart file: %v", err)
+			}
+		}()
 
 		ext := strings.ToLower(filepath.Ext(header.Filename))
 		if strings.ContainsAny(ext, `/\`) {
@@ -136,14 +141,22 @@ func UploadRoutes(cfg *config.Config, db *sql.DB, tokenSvc *security.TokenServic
 			http.Error(w, "could not open upload directory", http.StatusInternalServerError)
 			return
 		}
-		defer root.Close()
+		defer func() {
+			if err := root.Close(); err != nil {
+				log.Printf("failed to close upload directory: %v", err)
+			}
+		}()
 
 		out, err := root.Create(filename)
 		if err != nil {
 			http.Error(w, "could not create file", http.StatusInternalServerError)
 			return
 		}
-		defer out.Close()
+		defer func() {
+			if err := out.Close(); err != nil {
+				log.Printf("failed to close upload destination file: %v", err)
+			}
+		}()
 
 		if _, err := io.Copy(out, file); err != nil {
 			_ = root.Remove(filename)
@@ -220,14 +233,22 @@ func UploadRoutes(cfg *config.Config, db *sql.DB, tokenSvc *security.TokenServic
 			http.Error(w, "file not found", http.StatusNotFound)
 			return
 		}
-		defer root.Close()
+		defer func() {
+			if err := root.Close(); err != nil {
+				log.Printf("failed to close upload directory: %v", err)
+			}
+		}()
 
 		f, err := root.Open(filename)
 		if err != nil {
 			http.Error(w, "file not found", http.StatusNotFound)
 			return
 		}
-		defer f.Close()
+		defer func() {
+			if err := f.Close(); err != nil {
+				log.Printf("failed to close download file: %v", err)
+			}
+		}()
 
 		fi, err := f.Stat()
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 
 	"backend/internal/domain"
 )
@@ -29,7 +30,6 @@ func (r *ParticipantRepo) ListParticipants(ctx context.Context, conversationID i
 	if err != nil {
 		return nil, fmt.Errorf("list participants: %w", err)
 	}
-	defer rows.Close()
 
 	repo := &UserRepo{db: r.db}
 	return repo.scanUsers(rows)
@@ -81,7 +81,11 @@ func ListConversationParticipantIDs(ctx context.Context, db *sql.DB, conversatio
 	if err != nil {
 		return nil, fmt.Errorf("list participant ids: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("failed to close participant ID rows: %v", err)
+		}
+	}()
 	var ids []int64
 	for rows.Next() {
 		var id int64

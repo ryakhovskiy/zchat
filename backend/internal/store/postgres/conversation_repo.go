@@ -3,7 +3,9 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"log"
 
 	"backend/internal/domain"
 )
@@ -23,7 +25,11 @@ func (r *ConversationRepo) Create(ctx context.Context, c *domain.Conversation, p
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+			log.Printf("failed to roll back conversation creation transaction: %v", err)
+		}
+	}()
 
 	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO conversations (name, is_group, created_at, updated_at)
@@ -72,7 +78,11 @@ func (r *ConversationRepo) ListForUser(ctx context.Context, userID int64) ([]*do
 	if err != nil {
 		return nil, fmt.Errorf("list conversations: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("failed to close conversation rows: %v", err)
+		}
+	}()
 
 	var res []*domain.Conversation
 	for rows.Next() {

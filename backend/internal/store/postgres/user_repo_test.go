@@ -28,7 +28,11 @@ func TestUserRepoCreateLimit(t *testing.T) {
 	cfg, err := pgx.ParseConfig(dsn)
 	require.NoError(t, err)
 	admin := stdlib.OpenDB(*cfg)
-	t.Cleanup(func() { admin.Close() })
+	t.Cleanup(func() {
+		if err := admin.Close(); err != nil {
+			t.Errorf("failed to close admin database: %v", err)
+		}
+	})
 	schema := fmt.Sprintf("user_limit_test_%d", time.Now().UnixNano())
 	_, err = admin.ExecContext(ctx, "CREATE SCHEMA "+schema)
 	require.NoError(t, err)
@@ -38,7 +42,11 @@ func TestUserRepoCreateLimit(t *testing.T) {
 	})
 	cfg.RuntimeParams["search_path"] = schema
 	db := stdlib.OpenDB(*cfg)
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("failed to close test database: %v", err)
+		}
+	})
 	_, err = db.ExecContext(ctx, `CREATE TABLE users (
 		id BIGSERIAL PRIMARY KEY,
 		username VARCHAR(50) UNIQUE NOT NULL,

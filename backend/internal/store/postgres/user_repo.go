@@ -3,7 +3,9 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"log"
 
 	"backend/internal/domain"
 )
@@ -23,7 +25,11 @@ func (r *UserRepo) Create(ctx context.Context, u *domain.User, maxUsers int) err
 	if err != nil {
 		return fmt.Errorf("begin user creation: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+			log.Printf("failed to roll back user creation transaction: %v", err)
+		}
+	}()
 
 	// Serialize the count and insert across backend instances. Reads can continue
 	// while this short transaction prevents concurrent user writes.
@@ -152,7 +158,11 @@ func (r *UserRepo) scanUser(ctx context.Context, query string, args ...any) (*do
 }
 
 func (r *UserRepo) scanUsers(rows *sql.Rows) ([]*domain.User, error) {
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("failed to close user rows: %v", err)
+		}
+	}()
 	var users []*domain.User
 	for rows.Next() {
 		u := &domain.User{}

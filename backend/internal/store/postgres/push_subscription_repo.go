@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"log"
 
 	"backend/internal/domain"
 )
@@ -35,7 +36,11 @@ func (r *PushSubscriptionRepo) ListByUserID(ctx context.Context, userID int64) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("failed to close push subscription rows: %v", err)
+		}
+	}()
 
 	var subs []*domain.PushSubscription
 	for rows.Next() {

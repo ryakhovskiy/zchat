@@ -3,7 +3,9 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"log"
 
 	"backend/internal/domain"
 )
@@ -23,7 +25,11 @@ func (r *MessageRepo) Create(ctx context.Context, m *domain.Message) error {
 	if err != nil {
 		return fmt.Errorf("begin message create tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+			log.Printf("failed to roll back message creation transaction: %v", err)
+		}
+	}()
 
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO messages
@@ -222,7 +228,11 @@ func (r *MessageRepo) PruneOld(ctx context.Context, conversationID int64, keepLi
 	if err != nil {
 		return fmt.Errorf("begin prune tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+			log.Printf("failed to roll back message pruning transaction: %v", err)
+		}
+	}()
 
 	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM user_deleted_messages udm
@@ -262,7 +272,11 @@ func (r *MessageRepo) PruneOld(ctx context.Context, conversationID int64, keepLi
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 func (r *MessageRepo) scanMessages(rows *sql.Rows) ([]*domain.Message, error) {
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("failed to close message rows: %v", err)
+		}
+	}()
 	var res []*domain.Message
 	for rows.Next() {
 		m := &domain.Message{}
@@ -303,7 +317,11 @@ func (r *MessageRepo) populateAttachments(ctx context.Context, messages []*domai
 	if err != nil {
 		return fmt.Errorf("query attachments: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("failed to close attachment rows: %v", err)
+		}
+	}()
 
 	for rows.Next() {
 		var a domain.Attachment
@@ -347,7 +365,11 @@ func (r *MessageRepo) populateReactions(ctx context.Context, messages []*domain.
 	if err != nil {
 		return fmt.Errorf("query reactions: %w", err)
 	}
-	defer rrows.Close()
+	defer func() {
+		if err := rrows.Close(); err != nil {
+			log.Printf("failed to close reaction rows: %v", err)
+		}
+	}()
 
 	type emojiKey struct {
 		msgID int64

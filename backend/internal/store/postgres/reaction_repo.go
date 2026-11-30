@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 
 	"backend/internal/domain"
 )
@@ -66,7 +67,11 @@ func (r *ReactionRepo) GetSummaryByMessages(ctx context.Context, messageIDs []in
 	if err != nil {
 		return nil, fmt.Errorf("query reactions: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("failed to close reaction rows: %v", err)
+		}
+	}()
 
 	type emojiKey struct {
 		msgID int64

@@ -166,7 +166,11 @@ func MakeHandler(
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() {
+			if err := conn.Close(); err != nil {
+				log.Printf("ws: failed to close connection for user %d: %v", user.ID, err)
+			}
+		}()
 
 		// Each connection gets a dedicated write goroutine to avoid blocking
 		// the hub's Run loop and to satisfy gorilla's no-concurrent-writes rule.
